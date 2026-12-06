@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Starfall Prospector — Survey of the Vela Reach</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #05070f; }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  .hud { position: fixed; z-index: 5; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #dfe8ff; pointer-events: none; }
+  .panel { background: rgba(8, 14, 32, 0.78); border: 1px solid rgba(122, 162, 255, 0.35); border-radius: 8px; backdrop-filter: blur(2px); }
+  #topbar { top: 10px; left: 50%; transform: translateX(-50%); display: flex; gap: 18px; align-items: center; padding: 8px 16px; }
+  #topbar .title { font-weight: 800; letter-spacing: 2px; font-size: 15px; color: #ffd479; white-space: nowrap; }
+  #topbar .sys { font-size: 11px; color: #8fa8d8; letter-spacing: 1px; white-space: nowrap; }
+  .meter { display: flex; flex-direction: column; gap: 2px; min-width: 110px; }
+  .meter label { font-size: 10px; letter-spacing: 1.5px; color: #9db4e8; display: flex; justify-content: space-between; }
+  .bar { height: 8px; background: #131c33; border-radius: 4px; overflow: hidden; border: 1px solid rgba(122,162,255,0.25); }
+  .bar i { display: block; height: 100%; border-radius: 4px; }
+  #fuelFill { background: linear-gradient(90deg, #ffb347, #ffd479); }
+  #hullFill { background: linear-gradient(90deg, #3ec6a7, #7ef0d4); }
+  .stat { font-size: 12px; line-height: 1.35; white-space: nowrap; }
+  .stat b { color: #ffd479; font-size: 14px; }
+  #logPanel { top: 64px; right: 10px; width: 288px; max-height: 430px; padding: 10px 12px; overflow: hidden; }
+  #logPanel h2 { margin: 0 0 4px; font-size: 11px; letter-spacing: 2px; color: #ffd479; }
+  #objective { font-size: 12px; line-height: 1.45; color: #cfe0ff; border-bottom: 1px solid rgba(122,162,255,0.25); padding-bottom: 6px; margin-bottom: 6px; }
+  #objective b { color: #ffd479; }
+  #logList { list-style: none; margin: 0; padding: 0; font-size: 12px; line-height: 1.45; }
+  #logList li { margin-bottom: 7px; }
+  #logList li .t { color: #7d92c4; font-size: 10px; letter-spacing: 1px; }
+  #logList li .h { color: #8fd8ff; font-weight: 700; }
+  #hints { left: 10px; bottom: 10px; padding: 7px 11px; font-size: 11.5px; line-height: 1.55; color: #aebfe6; }
+  #hints b { color: #ffd479; }
+  #scanCard { left: 50%; top: 50%; transform: translate(-50%, -50%); width: 420px; padding: 16px 20px; display: none; }
+  #scanCard h2 { margin: 0 0 4px; color: #ffd479; font-size: 17px; letter-spacing: 1px; }
+  #scanCard .sub { font-size: 11px; letter-spacing: 2px; color: #8fa8d8; margin-bottom: 8px; }
+  #scanCard p { margin: 0 0 8px; font-size: 13.5px; line-height: 1.5; }
+  #scanCard .yield { font-size: 13px; color: #8fd8ff; font-weight: 700; }
+  #scanCard .bar { height: 6px; margin-top: 10px; }
+  #scanFill { background: linear-gradient(90deg, #4f8ef7, #8fd8ff); width: 0%; }
+  .overlay { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; background: radial-gradient(ellipse at center, rgba(5,8,20,0.78), rgba(3,5,12,0.95)); font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #dfe8ff; }
+  .overlay .card { text-align: center; max-width: 620px; padding: 28px 36px; }
+  .overlay h1 { margin: 0 0 6px; font-size: 44px; letter-spacing: 6px; color: #ffd479; }
+  .overlay h2 { margin: 0 0 10px; font-size: 13px; letter-spacing: 4px; color: #8fa8d8; font-weight: 600; }
+  .overlay p { font-size: 15px; line-height: 1.6; color: #c9d8f8; }
+  .overlay .keys { font-size: 13px; line-height: 1.9; color: #9db4e8; margin: 14px 0; }
+  .overlay .keys b { color: #ffd479; }
+  .overlay .big { font-size: 26px; color: #ffd479; font-weight: 800; letter-spacing: 2px; margin: 8px 0; }
+  .overlay button { pointer-events: auto; cursor: pointer; margin-top: 10px; font-size: 16px; font-weight: 700; letter-spacing: 2px; color: #0a1020; background: #ffd479; border: 0; border-radius: 8px; padding: 12px 30px; }
+  .overlay button:hover { background: #ffe1a1; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="Starfall Prospector: fly a survey ship across the Vela Reach, scan seven worlds, log what you find, and make it home"></canvas>
+<p id="status" role="status" aria-live="polite"></p>
+
+<div id="topbar" class="hud panel">
+  <span class="title">STARFALL PROSPECTOR</span>
+  <span class="sys">VELA REACH</span>
+  <div class="meter"><label><span>FUEL</span><span id="fuelNum">100</span></label><div class="bar"><i id="fuelFill" style="width:100%"></i></div></div>
+  <div class="meter"><label><span>HULL</span><span id="hullNum">100</span></label><div class="bar"><i id="hullFill" style="width:100%"></i></div></div>
+  <div class="stat">ORE <b id="oreNum">0</b> &nbsp;✦ <b id="crystalNum">0</b><br>CREDITS <b id="creditNum">0</b> &nbsp;·&nbsp; <span id="clockNum">T+00:00</span></div>
+</div>
+
+<div id="logPanel" class="hud panel">
+  <h2>DISCOVERY LOG</h2>
+  <div id="objective">Survey <b id="surveyNum">0 / 7</b> sites, then dock at <b>Port Meridian</b>.</div>
+  <ul id="logList"></ul>
+</div>
+
+<div id="hints" class="hud panel">
+  <b>W A S D / arrows</b> thrust &nbsp;·&nbsp; <b>click</b> set waypoint &nbsp;·&nbsp; <b>E</b> scan nearby world<br>
+  <b>Space</b> brake &nbsp;·&nbsp; dock at Port Meridian to refuel &nbsp;·&nbsp; <b>R</b> restart
+</div>
+
+<div id="scanCard" class="hud panel">
+  <h2 id="scanTitle">—</h2>
+  <div class="sub" id="scanSub">SCANNING…</div>
+  <p id="scanText">—</p>
+  <div class="yield" id="scanYield"></div>
+  <div class="bar"><i id="scanFill"></i></div>
+</div>
+
+<div id="titleScreen" class="overlay">
+  <div class="card">
+    <h1>STARFALL</h1>
+    <h2>P R O S P E C T O R &nbsp;·&nbsp; SURVEY OF THE VELA REACH</h2>
+    <p>You are the lone survey pilot of the Vela Reach. Seven worlds wait out there, each holding something worth finding. Fuel is finite, the belt is unkind, and every burn is a decision. Survey them all — then bring the ship home.</p>
+    <div class="keys"><b>W A S D / arrows</b> thrust &nbsp;·&nbsp; <b>click</b> set a waypoint<br><b>E</b> scan a nearby world &nbsp;·&nbsp; <b>Space</b> brake &nbsp;·&nbsp; dock at Port Meridian to refuel</div>
+    <button id="launchBtn">LAUNCH SURVEY</button>
+  </div>
+</div>
+
+<div id="endScreen" class="overlay hidden">
+  <div class="card">
+    <h1 id="endTitle">SURVEY COMPLETE</h1>
+    <h2 id="endSub">THE VELA REACH IS MAPPED</h2>
+    <p id="endText"></p>
+    <div class="big" id="endScore"></div>
+    <button id="againBtn">FLY AGAIN (R)</button>
+  </div>
+</div>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
